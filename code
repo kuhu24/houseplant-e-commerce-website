@@ -1,0 +1,346 @@
+// Project: Plant Shop (React + Redux)
+// Files included below. Create a new React app (e.g. using create-react-app) and replace the files accordingly.
+
+// package.json
+{
+  "name": "plant-shop",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
+    "react-redux": "8.1.1",
+    "redux": "4.2.1",
+    "react-router-dom": "6.14.1"
+  },
+  "scripts": {
+    "start": "react-scripts start",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject"
+  }
+}
+
+// public/index.html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>GreenThumb Plant Shop</title>
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
+
+// src/index.js
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { Provider } from 'react-redux';
+import { BrowserRouter } from 'react-router-dom';
+import App from './App';
+import store from './store';
+import './styles.css';
+
+createRoot(document.getElementById('root')).render(
+  <Provider store={store}>
+    <BrowserRouter>
+      <App />
+    </BrowserRouter>
+  </Provider>
+);
+
+// src/store.js
+import { createStore } from 'redux';
+import rootReducer from './reducers';
+
+const store = createStore(
+  rootReducer,
+  window.__REDUX_DEVTOOLS_EXTENSION__ && window.__REDUX_DEVTOOLS_EXTENSION__()
+);
+
+export default store;
+
+// src/reducers/index.js
+import { combineReducers } from 'redux';
+import cartReducer from './cartReducer';
+export default combineReducers({ cart: cartReducer });
+
+// src/reducers/cartReducer.js
+const initialState = {
+  items: {} // key: plantId, value: { ...plant, qty }
+};
+
+export default function cartReducer(state = initialState, action) {
+  switch (action.type) {
+    case 'ADD_TO_CART': {
+      const plant = action.payload;
+      if (state.items[plant.id]) return state; // button should be disabled by UI
+      return {
+        ...state,
+        items: {
+          ...state.items,
+          [plant.id]: { ...plant, qty: 1 }
+        }
+      };
+    }
+    case 'INCREMENT': {
+      const id = action.payload;
+      const item = state.items[id];
+      if (!item) return state;
+      return {
+        ...state,
+        items: { ...state.items, [id]: { ...item, qty: item.qty + 1 } }
+      };
+    }
+    case 'DECREMENT': {
+      const id = action.payload;
+      const item = state.items[id];
+      if (!item) return state;
+      const newQty = item.qty - 1;
+      if (newQty <= 0) {
+        const next = { ...state.items };
+        delete next[id];
+        return { ...state, items: next };
+      }
+      return {
+        ...state,
+        items: { ...state.items, [id]: { ...item, qty: newQty } }
+      };
+    }
+    case 'DELETE': {
+      const id = action.payload;
+      const next = { ...state.items };
+      delete next[id];
+      return { ...state, items: next };
+    }
+    default:
+      return state;
+  }
+}
+
+// src/actions/cartActions.js
+export const addToCart = (plant) => ({ type: 'ADD_TO_CART', payload: plant });
+export const increment = (id) => ({ type: 'INCREMENT', payload: id });
+export const decrement = (id) => ({ type: 'DECREMENT', payload: id });
+export const deleteItem = (id) => ({ type: 'DELETE', payload: id });
+
+// src/data/plants.js
+const plants = [
+  { id: 'p1', name: 'Fiddle Leaf Fig', price: 25, category: 'Indoor', thumbnail: 'https://images.unsplash.com/photo-1524594154906-9f6b7f6f1b2a?auto=format&fit=crop&w=400&q=60' },
+  { id: 'p2', name: 'Snake Plant', price: 15, category: 'Indoor', thumbnail: 'https://images.unsplash.com/photo-1587554802023-9c37f5e7f8b8?auto=format&fit=crop&w=400&q=60' },
+  { id: 'p3', name: 'Aloe Vera', price: 12, category: 'Succulent', thumbnail: 'https://images.unsplash.com/photo-1518976024611-4886d9f4c9b7?auto=format&fit=crop&w=400&q=60' },
+  { id: 'p4', name: 'Echeveria', price: 10, category: 'Succulent', thumbnail: 'https://images.unsplash.com/photo-1592928300822-4f5e5e3a3a51?auto=format&fit=crop&w=400&q=60' },
+  { id: 'p5', name: 'Peace Lily', price: 18, category: 'Flowering', thumbnail: 'https://images.unsplash.com/photo-1524594154906-7fbf27e7f1c3?auto=format&fit=crop&w=400&q=60' },
+  { id: 'p6', name: 'African Violet', price: 14, category: 'Flowering', thumbnail: 'https://images.unsplash.com/photo-1582719478250-c0b1bd7aa2a6?auto=format&fit=crop&w=400&q=60' }
+];
+export default plants;
+
+// src/App.js
+import React from 'react';
+import { Routes, Route } from 'react-router-dom';
+import Landing from './components/Landing';
+import ProductList from './components/ProductList';
+import CartPage from './components/CartPage';
+import Header from './components/Header';
+
+export default function App() {
+  return (
+    <div>
+      <Header />
+      <Routes>
+        <Route path='/' element={<Landing />} />
+        <Route path='/products' element={<ProductList />} />
+        <Route path='/cart' element={<CartPage />} />
+      </Routes>
+    </div>
+  );
+}
+
+// src/components/Header.js
+import React from 'react';
+import { useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
+
+export default function Header() {
+  const items = useSelector((s) => s.cart.items);
+  const totalCount = Object.values(items).reduce((acc, it) => acc + it.qty, 0);
+
+  return (
+    <header className="header">
+      <div className="brand"><Link to="/">GreenThumb</Link></div>
+      <nav>
+        <Link to="/products">Products</Link>
+        <Link to="/cart" className="cart-link">Cart 🛒 <span className="cart-count">{totalCount}</span></Link>
+      </nav>
+    </header>
+  );
+}
+
+// src/components/Landing.js
+import React from 'react';
+import { Link } from 'react-router-dom';
+
+export default function Landing(){
+  return (
+    <div className="landing">
+      <div className="landing-overlay">
+        <h1>GreenThumb</h1>
+        <p>We bring nature closer — beautiful, easy-care houseplants for every home.</p>
+        <Link to="/products" className="btn">Get Started</Link>
+      </div>
+    </div>
+  );
+}
+
+// src/components/ProductList.js
+import React from 'react';
+import plants from '../data/plants';
+import { useDispatch, useSelector } from 'react-redux';
+import { addToCart } from '../actions/cartActions';
+
+export default function ProductList(){
+  const dispatch = useDispatch();
+  const items = useSelector(s=>s.cart.items);
+
+  const grouped = plants.reduce((acc, p) => {
+    (acc[p.category] = acc[p.category] || []).push(p);
+    return acc;
+  }, {});
+
+  return (
+    <div className="products-page">
+      {Object.keys(grouped).map(cat => (
+        <section key={cat} className="category">
+          <h2>{cat}</h2>
+          <div className="grid">
+            {grouped[cat].map(p => {
+              const disabled = !!items[p.id];
+              return (
+                <div key={p.id} className="card">
+                  <img src={p.thumbnail} alt={p.name} />
+                  <h3>{p.name}</h3>
+                  <p>₹{p.price}</p>
+                  <button disabled={disabled} onClick={() => dispatch(addToCart(p))}>{disabled? 'Added' : 'Add to Cart'}</button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+// src/components/CartPage.js
+import React from 'react';
+import { useSelector, useDispatch } from 'react-redux';
+import { increment, decrement, deleteItem } from '../actions/cartActions';
+import { Link } from 'react-router-dom';
+
+export default function CartPage(){
+  const items = useSelector(s=>s.cart.items);
+  const dispatch = useDispatch();
+  const list = Object.values(items);
+  const totalQty = list.reduce((a,b)=>a+b.qty,0);
+  const totalCost = list.reduce((a,b)=>a+b.qty*b.price,0);
+
+  return (
+    <div className="cart-page">
+      <h1>Your Cart</h1>
+      <p>Total items: {totalQty}</p>
+      <p>Total cost: ₹{totalCost}</p>
+
+      <div className="cart-list">
+        {list.length===0 && <p>Your cart is empty. <Link to="/products">Continue shopping</Link></p>}
+        {list.map(item => (
+          <div key={item.id} className="cart-item">
+            <img src={item.thumbnail} alt={item.name} />
+            <div className="meta">
+              <h3>{item.name}</h3>
+              <p>Unit price: ₹{item.price}</p>
+              <div className="qty-controls">
+                <button onClick={()=>dispatch(increment(item.id))}>+</button>
+                <span>{item.qty}</span>
+                <button onClick={()=>dispatch(decrement(item.id))}>-</button>
+                <button className="delete" onClick={()=>dispatch(deleteItem(item.id))}>Delete</button>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="cart-actions">
+        <button onClick={()=>alert('Coming Soon')}>Checkout</button>
+        <Link to="/products" className="btn">Continue Shopping</Link>
+      </div>
+    </div>
+  );
+}
+
+// src/styles.css
+body { font-family: Arial, sans-serif; margin:0; }
+.header{ display:flex; justify-content:space-between; padding:12px 20px; background:#2f7a4e; color:white; align-items:center }
+.header .brand a{ color:white; text-decoration:none; font-weight:700 }
+.header nav a{ color:white; margin-left:12px; text-decoration:none }
+.header .cart-count{ background:rgba(255,255,255,0.2); padding:4px 8px; border-radius:12px; margin-left:6px }
+
+.landing{ background-image:url('https://images.unsplash.com/photo-1501004318641-b39e6451bec6?auto=format&fit=crop&w=1400&q=80'); background-size:cover; background-position:center; height:70vh; display:flex; align-items:center; justify-content:center }
+.landing-overlay{ background:rgba(0,0,0,0.35); color:white; padding:30px; text-align:center }
+.landing .btn{ margin-top:12px; display:inline-block; padding:10px 20px; background:#fff; color:#2f7a4e; text-decoration:none }
+
+.products-page{ padding:20px }
+.category{ margin-bottom:24px }
+.grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px }
+.card{ border:1px solid #ddd; padding:10px; text-align:center }
+.card img{ width:100%; height:120px; object-fit:cover }
+.card button[disabled]{ opacity:0.6 }
+
+.cart-page{ padding:20px }
+.cart-item{ display:flex; gap:12px; border-bottom:1px solid #eee; padding:12px 0 }
+.cart-item img{ width:100px; height:80px; object-fit:cover }
+.qty-controls button{ margin-right:8px }
+.cart-actions{ margin-top:16px }
+
+// README.md
+# GreenThumb - Plant Shop (React + Redux)
+
+This is a simple plant shop project built with React and Redux to meet the assignment grading rubric.
+
+## What's included
+- Landing page with background image, company name, paragraph and Get Started button
+- Product listing page with 6 products grouped into 3 categories
+- Add to Cart behavior: increments cart count, disables the button, and adds the product to cart
+- Header visible across pages with cart icon and count
+- Cart page with increase/decrease/delete, total items and total cost, checkout (Coming Soon), and continue shopping
+- Redux store and files included
+
+## How to run locally
+1. Create a new React app (recommended: `npx create-react-app plant-shop`) or use your own setup.
+2. Replace `package.json`, `public/index.html`, and the `src` folder files with the ones provided here.
+3. Install dependencies: `npm install` (or `yarn`)
+4. Start: `npm start`
+
+## Deploying and getting the HTTPS URL (recommended)
+**Option A — Netlify (recommended for quick deploy):**
+1. Create a GitHub repository and push your project.
+2. Sign in to Netlify and choose "New site from Git".
+3. Connect your GitHub repo and deploy. Netlify provides an HTTPS URL (starts with https://).
+
+**Option B — GitHub Pages:**
+1. In `package.json` add `homepage": "https://<your-username>.github.io/<repo-name>"`.
+2. Install `gh-pages` and add deploy scripts, then run `npm run deploy`.
+3. GitHub Pages gives an https:// URL.
+
+**Important:** When you submit your assignment, make sure the URL you paste includes the prefix `https://` (or `http://`). Not including the prefix will break submission.
+
+---
+
+// End of files
+
+// Notes:
+// - Thumbnails use unsplash images to keep the demo visual. Replace with your own images if required.
+// - Currency symbol is Indian Rupee (₹) — change if needed.
+// - The UI is intentionally simple and focused on functionality to match grading criteria.
+// - You can add tests, optimizations, and responsive design refinements as extra credit.
